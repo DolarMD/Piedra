@@ -62,13 +62,7 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Build Debug APK (installable)
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Build & Sign Release APK (optional if keystore secrets exist)
+      - name: Build & Sign Release APK
         working-directory: android
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -76,24 +70,39 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          chmod +x gradlew
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
-            ./gradlew assembleRelease --no-daemon \
-              -Pandroid.injected.signing.store.file="$PWD/app/release-keystore.jks" \
-              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
-            rm -f app/release-keystore.jks
+            STORE_PASS="$KEYSTORE_PASSWORD"
+            ALIAS="$KEY_ALIAS"
+            KEY_PASS="$KEY_PASSWORD"
           else
-            echo "Skipping signed release APK (no keystore secrets configured)."
+            echo "Generating fallback release signing key (no custom keystore secrets configured)..."
+            rm -f app/release-keystore.jks
+            keytool -genkeypair -noprompt \
+              -keystore app/release-keystore.jks \
+              -storepass android \
+              -alias pradera-release \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Pradera Serena,O=Game,C=ES"
+            STORE_PASS="android"
+            ALIAS="pradera-release"
+            KEY_PASS="android"
           fi
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$PWD/app/release-keystore.jks" \
+            -Pandroid.injected.signing.store.password="$STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+          rm -f app/release-keystore.jks
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: pradera-serena-apk
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30

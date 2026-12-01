@@ -30,6 +30,10 @@ public class MainActivity extends BridgeActivity {
 
         if (getBridge() != null && getBridge().getWebView() != null) {
             WebView webView = getBridge().getWebView();
+            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+            }
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             webView.setHapticFeedbackEnabled(false);
             WebSettings settings = webView.getSettings();
