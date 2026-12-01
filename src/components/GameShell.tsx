@@ -2414,7 +2414,7 @@ export function GameShell() {
             hoverTileRef.current = null;
             handleCanvasPointerUp(e);
           }}
-          className="pixel-canvas w-full h-full object-cover block touch-none will-change-transform"
+          className="pixel-canvas w-full h-full object-cover block touch-none"
         />
 
         {/* TITLE SCREEN */}
